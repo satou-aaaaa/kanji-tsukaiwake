@@ -128,6 +128,17 @@ const OKSRC = /^https:\/\/www\.bunka\.go\.jp\/seisaku\/bunkashingikai\/kokugo\/h
   check("2026-12-25 から3年分：今日の5問は前の日々の種類を避け、上級は前の日々の上級を避ける", bad.length === 0, bad.slice(0, 4).join(","));
 }
 
+{
+  // 2026-12-26 から：報告の用例を足した（会う・合う・明ける・空ける・開ける）。それより前の日の問題は変えない
+  const { createHash } = await import("node:crypto"), out = [];
+  for (const k of G.KINDS) for (const d of ["2026-11-18", "2026-12-10", "2026-12-25"]) for (let i = 0; i < 3; i++) for (const c of ["d", "h"]) { const P = G.make(`${k.id}|${d}:${c}${i}`); out.push(P.q + P.opts.join("/") + P.ans); }
+  const h = createHash("sha1").update(out.join("\n")).digest("hex");
+  check("2026-12-25 までの日の問題は、文を足す前と同じ（全63種類・3日分）", h === "a74d3944a7f0ecbec0a917248ec7482031e6280c", h);
+  const thin = G.KINDS.filter((k) => ["au_kai", "au_go", "akeru_mei", "akeru_kuu", "akeru_kai"].includes(k.grp)).map((k) => [k.id, new Set(Array.from({ length: 300 }, (_, s) => G.make(`${k.id}|2026-12-26:d${s % 5}x${s}`).q)).size]);
+  const lowSet = thin.filter(([id, n]) => n < (id === "e_au_go" || id === "e_akeru_kai" ? 5 : 3));
+  check("2026-12-26 の日の問題は足した文から出る：合う・開けるは5通り以上、会う・明ける・空けるは3通り以上", lowSet.length === 0, JSON.stringify(thin));
+}
+
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
 // ひな形の写し（<!-- 名前:begin〜end -->）はゲームの言葉ではないので外し、Core.kofi・Core.KOFI は写す前の形にもどして見る（shared-workflows の sync-template が足した）

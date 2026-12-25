@@ -137,8 +137,10 @@
   // 2段目「この字は、どんな意味？」の札（同じ訓のなかまだけを出す）
   const GROUPS = {}, GRP_WHY = {};
   // 選び肢：同じ訓の字が4つ以上あるとき、やさしい・ふつうは答えとほかから2つ、むずかしいは答えとほかから3つ
-  function lvl(set, me, sents) {
-    return (R, lv) => {
+  function lvl(set, me, old, all) {
+    return (R, lv, tag) => {
+      // 日付の問題（種類|日付:d0 など）は、NEW_FROM より前の日なら、足す前の文だけから選ぶ（過去の日の問題を変えない）
+      const dm = /\|(\d{4}-\d{2}-\d{2}):[dh]\d/.exec(String(tag || "")), sents = dm && dm[1] < NEW_FROM ? old : all;
       const si = ri(R, 0, sents.length - 1), p = parse(sents[si]), others = set[2].filter((x) => x[0] !== me[0] && !p.ng.includes(x[1]));
       const use = others.length <= 2 ? others : pickN(R, others, lv === 2 ? 3 : 2);
       const ans = me[1] + p.okuri, opts = shuffle(R, [ans, ...use.map((x) => x[1] + p.okuri)]);
@@ -147,6 +149,15 @@
     };
   }
   const PRE = ["e", "n", "h"];
+  // 2026-12-26 の問題から足す文（報告にある用例だけ。足す前の文のあとに続ける）。キーは「訓_字」
+  const NEW_FROM = "2026-12-26";
+  const EXTRA = {
+    au_kai: ["投票に立ち[会う]。"],
+    au_go: ["計算が[合う]。", "目が[合う]。", "好みに[合う]。", "部屋に[合った|あった]家具。", "割に[合わない|あわない]仕事。", "会議で話し[合う]。"],
+    akeru_mei: ["らちが[明かない|あかない]。"],
+    akeru_kuu: ["席が[空く|あく]。"],
+    akeru_kai: ["幕が[開く|あく]。", "ドアが[開かない|あかない]。", "そっと目を[開ける]。"],
+  };
   const KINDS = [];
   for (const set of SETS) {
     for (const me of set[2]) {
@@ -154,12 +165,12 @@
       GROUPS[g] = { name: me[2], sub: "", set: set[0] };
       GRP_WHY[g] = `「${me[1]}」は「${me[2]}」の意味で使います（例：${ex.join("　")}）。`;
       const o = others[0];
-      KINDS.push({ id: `${PRE[me[3]]}_${g}`, lv: me[3], set: set[0], yomi: set[1], kanji: me[1], grp: g, col: "bun", sents: me[4],
+      KINDS.push({ id: `${PRE[me[3]]}_${g}`, lv: me[3], set: set[0], yomi: set[1], kanji: me[1], grp: g, col: "bun", sents: me[4].concat(EXTRA[g] || []),
         name: `${me[1]}（${set[1]}）`,
         look: `ここは「${me[2]}」という意味です。`,
         key: `「${o[1]}」は「${o[2]}」のときに使います。`,
         why: `この文の「${set[1]}」は「${me[2]}」という意味なので、「${me[1]}」を使います。報告の用例にこの文があります。`,
-        src: ["rep"], make: lvl(set, me, me[4]) });
+        src: ["rep"], make: lvl(set, me, me[4], me[4].concat(EXTRA[g] || [])) });
     }
   }
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
@@ -177,7 +188,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = BY[kind];
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = k.make(rng(seedOf(tag)), k.lv, String(tag));
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], media: MEDIA[k.col], src: k.src.map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
