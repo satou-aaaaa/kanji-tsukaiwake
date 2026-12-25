@@ -79,7 +79,7 @@ const OKSRC = /^https:\/\/www\.bunka\.go\.jp\/seisaku\/bunkashingikai\/kokugo\/h
   const total = Object.values(seen).reduce((a, s) => a + s.size, 0), few = G.KINDS.filter((k) => seen[k.id].size < Math.min(2, k.sents.length)).map((k) => `${k.id}:${seen[k.id].size}`);
   // 問いの読みは答えの語の読み：なかまの訓（こえる）と形がちがう語（越す）は、文に読み（こす）を書く。活用（会い・熱くて・診て など）は下の表だけ。
   // その送りがなで語にならない字（著れる）を選び肢に出さない（kanji-tsukaiwake #1 の CodeRabbit）
-  const INFL = new Set(["会い", "熱くて", "早く", "診て", "指して", "指し", "刺される"]), NGW = /著れる/;
+  const INFL = new Set(["会い", "熱くて", "熱くなって", "暑さ", "早く", "診て", "指して", "指し", "刺される"]), NGW = /著れる/;
   const yb = [], ngw = [];
   for (const k of G.KINDS) for (const st of k.sents) { const m = /\[(.)([^\]|]*)(?:\|([^\]|-][^\]|]*))?/.exec(st), y = m[3] || k.yomi; if (!y.endsWith(m[2]) && !INFL.has(m[1] + m[2])) yb.push(`${k.id}:${st}`); }
   for (const k of G.KINDS) for (let s = 0; s < 300; s++) { const P = G.make(`${k.id}|ng${s}`); if (P.opts.some((o) => NGW.test(o))) { ngw.push(`${k.id}:${P.opts.join("/")}`); break; } }
@@ -137,6 +137,9 @@ const OKSRC = /^https:\/\/www\.bunka\.go\.jp\/seisaku\/bunkashingikai\/kokugo\/h
   const thin = G.KINDS.filter((k) => ["au_kai", "au_go", "akeru_mei", "akeru_kuu", "akeru_kai"].includes(k.grp)).map((k) => [k.id, new Set(Array.from({ length: 300 }, (_, s) => G.make(`${k.id}|2026-12-26:d${s % 5}x${s}`).q)).size]);
   const lowSet = thin.filter(([id, n]) => n < (id === "e_au_go" || id === "e_akeru_kai" ? 5 : 3));
   check("2026-12-26 の日の問題は足した文から出る：合う・開けるは5通り以上、会う・明ける・空けるは3通り以上", lowSet.length === 0, JSON.stringify(thin));
+  // 2026-12-26 から：明ける（明く）・熱い・暑いも報告の用例で5通り以上（足りない種類は台帳に残す：会う・遭う・空ける・暑い）
+  const thin2 = ["e_akeru_mei", "e_atsui_netsu", "e_atsui_sho"].map((id) => [id, new Set(Array.from({ length: 400 }, (_, s) => G.make(`${id}|2026-12-26:d${s % 5}x${s}`).q)).size]);
+  check("2026-12-26 の日の問題は、明ける（明く）・熱いは5通り以上・暑いは4通り以上（報告の用例で足した。暑がり屋は、熱がりが語にならず選び肢が足りないので入れない）", thin2.every(([id, n]) => n >= (id === "e_atsui_sho" ? 4 : 5)), JSON.stringify(thin2));
 }
 
 // ---- 2. ファイルの中身 ----
